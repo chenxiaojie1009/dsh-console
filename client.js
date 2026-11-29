@@ -58,6 +58,9 @@ window.__ModuleLoader__.load({
       'btn.ctrlC': 'Ctrl+C',
       'btn.enter': '回车',
       'btn.space': '空格',
+      'btn.export': '导出 TXT',
+      'btn.exportHint': '把本次连接的命令与输出导出成 TXT',
+      'export.done': '已导出 TXT 文件。',
       'input.placeholder': '直接向设备发送命令，回车发送',
       'pending.title': 'DSH 请求连接 SSH',
       'pending.body': '请在下面输入密码并点击「连接」，连接成功后 DSH 会自动继续。',
@@ -134,6 +137,9 @@ window.__ModuleLoader__.load({
       'btn.ctrlC': 'Ctrl+C',
       'btn.enter': 'Enter',
       'btn.space': 'Space',
+      'btn.export': 'Export TXT',
+      'btn.exportHint': 'Export this session (commands and output) as a TXT file',
+      'export.done': 'TXT file exported.',
       'input.placeholder': 'Send a command to the device (Enter to send)',
       'pending.title': 'DSH requests an SSH connection',
       'pending.body': 'Enter the password below and click Connect; DSH continues automatically after the connection succeeds.',
@@ -676,6 +682,29 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
         })
       }, [run])
 
+      /** Download the transcript (commands plus output) as a .txt file. */
+      const exportTranscript = useCallback(() => {
+        setNotice(null)
+        fetch(API + '/export', { cache: 'no-store' })
+          .then(async response => {
+            if (!response.ok) throw new Error('HTTP ' + response.status)
+            const blob = await response.blob()
+            const header = response.headers.get('content-disposition') || ''
+            const match = /filename="?([^";]+)"?/.exec(header)
+            const name = match && match[1] ? match[1] : 'dsh-console.txt'
+            const url = URL.createObjectURL(blob)
+            const anchor = document.createElement('a')
+            anchor.href = url
+            anchor.download = name
+            document.body.appendChild(anchor)
+            anchor.click()
+            anchor.remove()
+            window.setTimeout(() => URL.revokeObjectURL(url), 2000)
+            setNotice({ kind: 'ok', text: t('export.done') })
+          })
+          .catch(error => setNotice({ kind: 'error', text: t('error') + messageOf(error) }))
+      }, [t])
+
       const cancelPending = useCallback(() => {
         void run(async () => {
           await request('/cancel-ssh', { method: 'POST', body: '{}' })
@@ -1081,6 +1110,11 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
               { className: 'dc-check' },
               h('input', { type: 'checkbox', checked: autoScroll, onChange: event => setAutoScroll(event.target.checked) }),
               t('term.autoscroll'),
+            ),
+            h(
+              'button',
+              { type: 'button', className: 'dc-btn', disabled: busy, title: t('btn.exportHint'), onClick: exportTranscript },
+              t('btn.export'),
             ),
             h(
               'button',

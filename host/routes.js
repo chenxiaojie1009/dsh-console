@@ -215,6 +215,36 @@ export function makeRoutes(deps) {
     },
     {
       kind: 'exact',
+      path: `${CONSOLE_API}/export`,
+      handler(request, response) {
+        if (!guard(request, response, 'GET')) return
+        try {
+          const stamp = new Date()
+          const pad = value => String(value).padStart(2, '0')
+          const name =
+            'dsh-console-' +
+            stamp.getFullYear() +
+            pad(stamp.getMonth() + 1) +
+            pad(stamp.getDate()) +
+            '-' +
+            pad(stamp.getHours()) +
+            pad(stamp.getMinutes()) +
+            pad(stamp.getSeconds()) +
+            '.txt'
+          const text = engine.exportText()
+          response.writeHead(200, {
+            'content-type': 'text/plain; charset=utf-8',
+            'content-disposition': `attachment; filename="${name}"`,
+            'cache-control': 'no-store',
+          })
+          response.end(text)
+        } catch (error) {
+          fail(response, error)
+        }
+      },
+    },
+    {
+      kind: 'exact',
       path: `${CONSOLE_API}/disconnect`,
       async handler(request, response) {
         if (!guard(request, response, 'POST')) return
