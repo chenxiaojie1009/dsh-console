@@ -4,9 +4,19 @@
  * where the native binding cannot load, and report the failure on connect.
  */
 import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /** CJS require anchored at this module, used as the fallback loader. */
 const requireFromHere = createRequire(import.meta.url)
+
+/**
+ * Bundled copy of @serialport/bindings-cpp (platform JS + Windows prebuild),
+ * used when the profile copy is missing or half-installed by a package manager
+ * update. A damaged profile copy only affects this machine; the bundled one is
+ * loaded through the same node-gyp-build path and resolves its own prebuild.
+ */
+const BUNDLED_BINDINGS_DIR = fileURLToPath(new URL('../vendor/serialport-bindings-cpp/', import.meta.url))
 
 /** Cached serialport module namespace. */
 let serialportModule
@@ -35,8 +45,19 @@ function composeSerialport(require) {
   if (platform === undefined) return undefined
   const stream = require('@serialport/stream')
   if (stream === null || typeof stream !== 'object' || typeof stream.SerialPortStream !== 'function') return undefined
-  const bindingModule = require(`@serialport/bindings-cpp/dist/${platform.file}.js`)
-  const binding = bindingModule === null ? undefined : bindingModule[platform.className]
+  let bindingModule
+  try {
+    bindingModule = require(`@serialport/bindings-cpp/dist/${platform.file}.js`)
+  } catch {
+    // Fall back to the copy bundled with the plugin (self-contained on Windows).
+    try {
+      bindingModule = require(join(BUNDLED_BINDINGS_DIR, 'dist', `${platform.file}.js`))
+    } catch {
+      bindingModule = undefined
+    }
+  }
+  const binding =
+    bindingModule === null || bindingModule === undefined ? undefined : bindingModule[platform.className]
   if (binding === null || typeof binding !== 'object' || typeof binding.list !== 'function') return undefined
   class SerialPort extends stream.SerialPortStream {
     static list = binding.list
