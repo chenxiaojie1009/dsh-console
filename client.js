@@ -71,6 +71,7 @@ window.__ModuleLoader__.load({
       'notice.connectFailed': '连接失败：',
       'notice.notConnected': '还没有连接设备：请先在面板连接串口或 SSH 再发送。',
       'notice.fullscreen': '该命令是持续刷新的交互程序（top/vi/less/watch 等），输出会不断更新；按 Ctrl+C 退出，或改用一次性模式（如 top -b -n 1）。',
+      'input.deviceLine': '设备行内编辑中：输入会直接发到设备，Tab 补全、回车执行',
       'notice.disconnected': '已断开连接。',
       'notice.pendingTimeout': 'SSH 尚未连接：请在上方输入密码并点「连接」。',
       'term.empty': '暂无输出。连接串口或 SSH 后，DSH 执行的命令、中文注释和设备输出会实时出现在这里。',
@@ -153,6 +154,7 @@ window.__ModuleLoader__.load({
       'notice.connectFailed': 'Connection failed: ',
       'notice.notConnected': 'No device connected: connect a serial port or SSH first.',
       'notice.fullscreen': 'This is a continuously refreshing interactive program (top/vi/less/watch). Press Ctrl+C to exit, or use a one-shot mode such as top -b -n 1.',
+      'input.deviceLine': 'Device line mode: keys go straight to the device; Tab completes, Enter runs',
       'notice.disconnected': 'Disconnected.',
       'notice.pendingTimeout': 'SSH is not connected: enter the password above and click Connect.',
       'term.empty': 'No output yet. Once a serial device or SSH host is connected, commands, annotations and device output appear here live.',
@@ -428,6 +430,7 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
       const [busy, setBusy] = useState(false)
       const [notice, setNotice] = useState(null)
       const [input, setInput] = useState('')
+      const [deviceLine, setDeviceLine] = useState(false)
       const [autoScroll, setAutoScroll] = useState(true)
       const [askText, setAskText] = useState('')
       const [askBusy, setAskBusy] = useState(false)
@@ -465,6 +468,11 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
 
       const connected = view.session !== null
       const sessionKind = view.session ? view.session.kind : 'none'
+
+      // Leaving or changing the session ends device line mode.
+      useEffect(() => {
+        setDeviceLine(false)
+      }, [connected, sessionKind])
       const selectedHost = view.sshHosts.find(host => host.alias === sshForm.alias)
       const canUseSaved = Boolean(selectedHost && selectedHost.hasSavedPassword)
 
@@ -660,6 +668,33 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
           })
         })
       }, [run])
+
+      /** Forward raw bytes to the device without a local line buffer. */
+      const sendRawBytes = useCallback(
+        (data, escape, note) => {
+          void request('/send', {
+            method: 'POST',
+            body: JSON.stringify({ data, escape: escape === true, echo: false, note }),
+          }).catch(error => setNotice({ kind: 'error', text: t('error') + messageOf(error) }))
+        },
+        [t],
+      )
+
+      /**
+       * Send the buffered text plus a Tab to the device, then switch to device
+       * line mode so completion results and further keystrokes stay in sync.
+       */
+      const startCompletion = useCallback(() => {
+        if (!connected) {
+          setNotice({ kind: 'warn', text: t('notice.notConnected') })
+          return
+        }
+        const prefix = input
+        setInput('')
+        historyPosRef.current = -1
+        setDeviceLine(true)
+        sendRawBytes(prefix + '\t', false, '面板发送 Tab 补全')
+      }, [connected, input, sendRawBytes, t])
 
       /** Send one bare key (Enter / Space) to the device. */
       const sendKey = useCallback(
@@ -1266,16 +1301,77 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
                 h('input', {
                   ref: inputRef,
                   className: 'dc-prompt-input',
-                  value: input,
-                  placeholder: t('input.placeholder'),
+                  value: deviceLine ? '' : input,
+                  placeholder: deviceLine ? t('input.deviceLine') : t('input.placeholder'),
                   disabled: busy,
                   spellCheck: false,
                   autoComplete: 'off',
                   onChange: event => {
+                    if (deviceLine) return
                     historyPosRef.current = -1
                     setInput(event.target.value)
                   },
+                  onPaste: event => {
+                    if (!deviceLine) return
+                    event.preventDefault()
+                    const text = event.clipboardData ? event.clipboardData.getData('text') : ''
+                    if (text !== '') sendRawBytes(text, false)
+                  },
                   onKeyDown: event => {
+                    if (deviceLine) {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        sendRawBytes('\\r', true, '面板发送回车')
+                        setDeviceLine(false)
+                        return
+                      }
+                      if (event.key === 'Backspace') {
+                        event.preventDefault()
+                        sendRawBytes(sessionKind === 'ssh' ? '\\x7f' : '\\x08', true)
+                        return
+                      }
+                      if (event.key === 'Tab') {
+                        event.preventDefault()
+                        sendRawBytes('\\t', true)
+                        return
+                      }
+                      if (event.key === 'Escape') {
+                        event.preventDefault()
+                        sendRawBytes('\\x1b', true)
+                        setDeviceLine(false)
+                        return
+                      }
+                      if (event.ctrlKey && event.key.toLowerCase() === 'c' && !event.shiftKey) {
+                        event.preventDefault()
+                        sendRawBytes('\\x03', true)
+                        setDeviceLine(false)
+                        return
+                      }
+                      if (event.ctrlKey && !event.shiftKey && event.key.length === 1) {
+                        const code = event.key.toUpperCase().charCodeAt(0)
+                        if (code >= 64 && code <= 95) {
+                          event.preventDefault()
+                          sendRawBytes('\\x' + code.toString(16).padStart(2, '0'), true)
+                          return
+                        }
+                      }
+                      if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                        event.preventDefault()
+                        const arrows = { ArrowUp: '\\x1b[A', ArrowDown: '\\x1b[B', ArrowLeft: '\\x1b[D', ArrowRight: '\\x1b[C' }
+                        sendRawBytes(arrows[event.key], true)
+                        return
+                      }
+                      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+                        event.preventDefault()
+                        sendRawBytes(event.key, false)
+                      }
+                      return
+                    }
+                    if (event.key === 'Tab') {
+                      event.preventDefault()
+                      startCompletion()
+                      return
+                    }
                     if (event.key === 'ArrowUp') {
                       event.preventDefault()
                       navigateHistory(1)
