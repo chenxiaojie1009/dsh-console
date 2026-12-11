@@ -70,6 +70,7 @@ window.__ModuleLoader__.load({
       'notice.connected': '连接成功。',
       'notice.connectFailed': '连接失败：',
       'notice.notConnected': '还没有连接设备：请先在面板连接串口或 SSH 再发送。',
+      'notice.fullscreen': '该命令是持续刷新的交互程序（top/vi/less/watch 等），输出会不断更新；按 Ctrl+C 退出，或改用一次性模式（如 top -b -n 1）。',
       'notice.disconnected': '已断开连接。',
       'notice.pendingTimeout': 'SSH 尚未连接：请在上方输入密码并点「连接」。',
       'term.empty': '暂无输出。连接串口或 SSH 后，DSH 执行的命令、中文注释和设备输出会实时出现在这里。',
@@ -151,6 +152,7 @@ window.__ModuleLoader__.load({
       'notice.connected': 'Connected.',
       'notice.connectFailed': 'Connection failed: ',
       'notice.notConnected': 'No device connected: connect a serial port or SSH first.',
+      'notice.fullscreen': 'This is a continuously refreshing interactive program (top/vi/less/watch). Press Ctrl+C to exit, or use a one-shot mode such as top -b -n 1.',
       'notice.disconnected': 'Disconnected.',
       'notice.pendingTimeout': 'SSH is not connected: enter the password above and click Connect.',
       'term.empty': 'No output yet. Once a serial device or SSH host is connected, commands, annotations and device output appear here live.',
@@ -620,6 +622,9 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
         }, 0)
       }, [input])
 
+      /** Whether a command starts a continuously refreshing full-screen program. */
+      const isFullScreenCommand = value => /^\s*(top|htop|watch|vi|vim|nano|less|more)\b/.test(value)
+
       const sendInput = useCallback(() => {
         const data = input
         if (data === '') return
@@ -643,6 +648,7 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
               lineEnding: sessionKind === 'serial' ? 'crlf' : 'cr',
             }),
           })
+          if (isFullScreenCommand(data)) setNotice({ kind: 'warn', text: t('notice.fullscreen') })
         })
       }, [input, run, sessionKind, connected, t])
 

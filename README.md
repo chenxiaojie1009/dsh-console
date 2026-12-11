@@ -30,7 +30,7 @@ DSH（DeepSeek Harness）插件：把 **串口调试** 和 **SSH 登录** 变成
 ```powershell
 # 1. 解压 dsh-console-<version>.zip 到任意目录
 # 2. 安装到目标 profile（默认桌面版 profile 名为 desktop）
-dsh plugin --profile desktop add "file:G:\path\to\dsh-console-1.5.6.tgz"
+dsh plugin --profile desktop add "file:G:\path\to\dsh-console-1.5.7.tgz"
 # 3. 重启 DSH 桌面端
 ```
 
@@ -47,7 +47,7 @@ dsh plugin --profile desktop add "file:G:\path\to\dsh-console-1.5.6.tgz"
 ### 方式 C：从 GitHub 安装
 
 ```powershell
-dsh plugin --profile desktop add "https://github.com/chenxiaojie1009/dsh-console/releases/download/v1.5.6/dsh-console-1.5.6.tgz"
+dsh plugin --profile desktop add "https://github.com/chenxiaojie1009/dsh-console/releases/download/v1.5.7/dsh-console-1.5.7.tgz"
 ```
 
 或从 [Releases](https://github.com/chenxiaojie1009/dsh-console/releases) 下载 tgz 后用方式 A 安装；源码安装：`dsh plugin --profile desktop add "github:chenxiaojie1009/dsh-console"`（需要本地编译 `serialport`，较慢）。
@@ -146,7 +146,7 @@ dsh-console/
 ## 常见问题
 ### 串口报「无法加载 serialport 模块 / Cannot find module @serialport/bindings-cpp」
 
-这是 DSH profile 里的 Node 依赖 @serialport/bindings-cpp 文件不完整（常见于 DSH 升级、重装或包管理器中断），不是面板设置问题。1.5.6 起插件自带一份 Windows 预编译依赖作为兜底：即使 profile 里那份损坏，串口仍能加载。
+这是 DSH profile 里的 Node 依赖 @serialport/bindings-cpp 文件不完整（常见于 DSH 升级、重装或包管理器中断），不是面板设置问题。1.5.7 起插件自带一份 Windows 预编译依赖作为兜底：即使 profile 里那份损坏，串口仍能加载。
 
 如果仍报错：
 1. 面板右上角刷新端口，或重启 DSH 后重试；
