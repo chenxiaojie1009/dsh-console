@@ -894,10 +894,26 @@ export class ConsoleEngine {
     const session = this.hub.session
     if (session === null) return { completions: [] }
     if (session.kind !== 'ssh') {
-      const token = /(\S*)$/.exec(text)[1]
-      if (token === '') return { completions: [] }
+      // Complete word by word against the vendor command reference, so
+      // "dis<Tab>" -> "display " and "display ver<Tab>" -> "display version ".
+      const trimmed = text.replace(/\s+$/, '')
+      const words = trimmed === '' ? [''] : trimmed.split(/\s+/)
+      const token = text.endsWith(' ') ? '' : words[words.length - 1]
+      const wordsBefore = text.endsWith(' ') ? words : words.slice(0, -1)
       const commands = vendorReference(this.vendor.id).map(row => row.command)
-      return { completions: commands.filter(command => command.startsWith(token)).slice(0, 30) }
+      const seen = new Set()
+      const completions = []
+      for (const command of commands) {
+        const parts = command.split(/\s+/)
+        if (!wordsBefore.every((word, index) => parts[index] === word)) continue
+        const next = parts[wordsBefore.length]
+        if (next === undefined || next === '' || seen.has(next)) continue
+        if (!next.startsWith(token)) continue
+        seen.add(next)
+        completions.push(next)
+        if (completions.length >= 30) break
+      }
+      return { completions }
     }
     if (!this.connected) return { completions: [] }
     const match = /(\S*)$/.exec(text)

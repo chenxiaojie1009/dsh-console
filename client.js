@@ -706,7 +706,7 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
         setInput(prev => {
           const match = /(\S*)$/.exec(prev)
           const start = match === null ? prev.length : match.index
-          return prev.slice(0, start) + value + (value.endsWith('/') ? '' : ' ')
+          return prev.slice(0, start) + value + (value.endsWith('/') || value.endsWith(' ') ? '' : ' ')
         })
         window.setTimeout(() => {
           const node = inputRef.current
