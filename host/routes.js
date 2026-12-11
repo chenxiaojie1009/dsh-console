@@ -377,6 +377,23 @@ export function makeRoutes(deps) {
     },
     {
       kind: 'exact',
+      path: `${CONSOLE_API}/complete`,
+      async handler(request, response) {
+        if (!guard(request, response, 'POST')) return
+        const body = await readJsonBody(request)
+        if (body === null) {
+          writeJson(response, 400, { error: 'invalid JSON body' })
+          return
+        }
+        try {
+          writeJson(response, 200, await engine.completeLine(body.line === undefined ? '' : String(body.line)))
+        } catch (error) {
+          fail(response, error)
+        }
+      },
+    },
+    {
+      kind: 'exact',
       path: `${CONSOLE_API}/pending/execute`,
       async handler(request, response) {
         if (!guard(request, response, 'POST')) return

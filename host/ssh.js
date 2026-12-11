@@ -89,6 +89,53 @@ export class SshConnection {
   }
 
   /**
+   * Run one command on a second exec channel (used for completion lookups; the
+   * interactive shell is untouched).
+   * @param {string} command remote command.
+   * @param {number} [timeoutMs] how long to wait for output.
+   * @returns {Promise<string>} combined stdout/stderr text.
+   */
+  exec(command, timeoutMs = 4000) {
+    return new Promise(resolve => {
+      let settled = false
+      const finish = text => {
+        if (settled) return
+        settled = true
+        resolve(text)
+      }
+      const timer = setTimeout(() => finish(''), timeoutMs)
+      timer.unref?.()
+      try {
+        this.client.exec(command, (error, stream) => {
+          if (error !== undefined && error !== null) {
+            clearTimeout(timer)
+            finish('')
+            return
+          }
+          let output = ''
+          stream.on('data', chunk => {
+            output += chunk.toString('utf8')
+          })
+          stream.stderr.on('data', chunk => {
+            output += chunk.toString('utf8')
+          })
+          stream.on('close', () => {
+            clearTimeout(timer)
+            finish(output)
+          })
+          stream.on('error', () => {
+            clearTimeout(timer)
+            finish(output)
+          })
+        })
+      } catch {
+        clearTimeout(timer)
+        finish('')
+      }
+    })
+  }
+
+  /**
    * Connect and open an interactive shell.
    * @param {object} options connection options.
    * @param {string} options.host host name or address.

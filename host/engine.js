@@ -883,6 +883,50 @@ export class ConsoleEngine {
   }
 
   /**
+   * Complete the last token of a command line without touching the interactive
+   * shell. SSH sessions run a short compgen lookup on a second exec channel;
+   * serial sessions complete against the selected vendor's command reference.
+   * @param {string} line current input line.
+   * @returns {Promise<{completions: string[]}>} replacement candidates for the last token.
+   */
+  async completeLine(line) {
+    const text = String(line ?? '')
+    const session = this.hub.session
+    if (session === null) return { completions: [] }
+    if (session.kind !== 'ssh') {
+      const token = /(\S*)$/.exec(text)[1]
+      if (token === '') return { completions: [] }
+      const commands = vendorReference(this.vendor.id).map(row => row.command)
+      return { completions: commands.filter(command => command.startsWith(token)).slice(0, 30) }
+    }
+    if (!this.connected) return { completions: [] }
+    const match = /(\S*)$/.exec(text)
+    const token = match === null ? '' : match[1]
+    const quoted = "'" + token.replace(/'/g, "'\\''") + "'"
+    const isPath = token.startsWith('/') || token.startsWith('./') || token.startsWith('../') || token.startsWith('~')
+    const script = isPath
+      ? 'bash -c \'for x in $(compgen -f -- "$1" 2>/dev/null); do if [ -d "$x" ]; then echo "$x/"; else echo "$x"; fi; done\' dsh ' + quoted
+      : 'bash -c \'compgen -c -- "$1" 2>/dev/null; compgen -b -- "$1" 2>/dev/null\' dsh ' + quoted
+    let output = ''
+    try {
+      output = await this.conn.exec(script, 4000)
+    } catch {
+      output = ''
+    }
+    const seen = new Set()
+    const completions = []
+    for (const raw of output.split(/\r?\n/)) {
+      const value = raw.trim()
+      if (value === '' || seen.has(value) || value === token) continue
+      if (!value.startsWith(token)) continue
+      seen.add(value)
+      completions.push(value)
+      if (completions.length >= 30) break
+    }
+    return { completions }
+  }
+
+  /**
    * Render the transcript as UTF-8 plain text: command lines and the device
    * output only. Annotations, explanations, requirements and system lines are
    * deliberately left out so the export is a clean command/output record.

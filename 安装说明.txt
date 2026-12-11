@@ -16,13 +16,13 @@ DSH 执行的每条命令都会实时显示在面板里并附中文注释，可�
    .\install.ps1 -Profile <profile名>
 
    安装脚本实际执行：
-   dsh plugin --profile desktop add "file:<解压目录>\dsh-console-1.5.8.tgz"
+   dsh plugin --profile desktop add "file:<解压目录>\dsh-console-1.5.11.tgz"
 
 3. 重启 DSH 桌面端（必须重启一次，让新插件加载）。
 4. 左侧边栏底部出现「设备控制台」入口，点开即可使用。
 
 如果你更愿意让 DSH 自己装：把「让 DSH 安装这个插件」告诉另一台 DSH 的对话，
-并把 dsh-console-1.5.8.tgz 的路径给它，让它用 plugin_manager 的 install_bundle 安装。
+并把 dsh-console-1.5.11.tgz 的路径给它，让它用 plugin_manager 的 install_bundle 安装。
 注意：install_bundle 直接指向“目录”时是 pnpm link，不会安装依赖；
 指向 .tgz 才会连同 serialport / ssh2 一起装好，推荐 tgz。
 
@@ -54,7 +54,7 @@ dsh plugin --profile desktop remove dsh-console
 6. 终端输入框可以直接手打命令发给设备（手打命令立即发送，不用确认）；Ctrl+C 可中断设备上
    跑的程序；「回车」/「空格」按钮会向设备单独发送一个回车键/空格键（适合串口菜单、需要
    回车的提示、翻页等）；清屏只清面板。左侧需求框按回车直接提交，Shift+回车换行。
-   直接点右侧终端输出区域，在底部 › 后输入或粘贴命令，回车发送；输入一部分后按 Tab 会进入行内补全模式（按键直接发到设备）。待确认命令后有「复制」按钮会把命令填进终端底部。
+   直接点右侧终端输出区域，在底部 › 后输入或粘贴命令，回车发送；输入一部分后按 Tab 会把补全结果直接写回命令行。待确认命令后有「复制」按钮会把命令填进终端底部。
    左侧「厂商命令参考」点「填入」后命令会进输入框并自动聚焦，可继续编辑/删除；
    未连接时也能先编辑，发送时会提示先连接。输入框按 ↑/↓ 可调出历史命令（本浏览器保存）。
    右上角「导出 TXT」把本次连接的命令和输出导出成 txt 文件（不含注释/解读）。
@@ -76,7 +76,7 @@ dsh plugin --profile desktop remove dsh-console
 
 五、文件说明
 ------------
-dsh-console-1.5.8.tgz  插件包（真正被安装的东西）
+dsh-console-1.5.11.tgz  插件包（真正被安装的东西）
 install.ps1            一键安装脚本
 README.md              完整文档（功能、工具、安全说明、排错）
 source\                插件源码（可修改后重新打包）

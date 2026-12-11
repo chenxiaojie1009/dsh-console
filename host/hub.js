@@ -9,7 +9,7 @@
 
 /** ANSI escape sequences (CSI, OSC, and two-byte escapes). */
 const ANSI_PATTERN =
-  /(?:\u001b\[[0-?]*[ -/]*[@-~])|(?:\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\))|(?:\u001b[@-Z\\-_])/g
+  /(?:\u001b\[[0-?]*[ -/]*[@-~])|(?:\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\))|(?:\u001b[()*+#%][0-9A-Za-z@-~])|(?:\u001b[@-Z\\-_])/g
 
 /** Remaining C0 control characters that a transcript should not carry. */
 const CONTROL_PATTERN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g
