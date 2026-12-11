@@ -872,8 +872,9 @@ export class ConsoleEngine {
   }
 
   /**
-   * Render the whole transcript as UTF-8 plain text: command lines with their
-   * annotations, device output, explanations and system lines.
+   * Render the transcript as UTF-8 plain text: command lines and the device
+   * output only. Annotations, explanations, requirements and system lines are
+   * deliberately left out so the export is a clean command/output record.
    * @returns {string} export text.
    */
   exportText() {
@@ -891,25 +892,14 @@ export class ConsoleEngine {
       `导出时间：${stamp(Date.now())}`,
       `设备：${session === null ? '未连接' : session.label}`,
       `厂商：${vendor.label}${vendor.source === 'auto' ? '（自动识别）' : vendor.source === 'manual' ? '（手动选择）' : ''}`,
-      `条目：${this.hub.entries.length} 条（序号 ${this.hub.firstSeq} - ${this.hub.seq}）`,
+      '导出内容：命令与设备输出（不含注释/解读）',
       '='.repeat(60),
     ]
     for (const entry of this.hub.entries) {
-      const time = stamp(entry.time)
       if (entry.kind === 'command') {
-        lines.push(`[${time}] $ ${entry.text}${entry.note ? '    // ' + entry.note : ''}`)
+        lines.push(`[${stamp(entry.time)}] $ ${entry.text}`)
       } else if (entry.kind === 'output') {
         lines.push(entry.text)
-      } else if (entry.kind === 'note') {
-        lines.push(`[${time}] [解读] ${entry.text}`)
-      } else if (entry.kind === 'requirement') {
-        lines.push(`[${time}] [需求] ${entry.text}`)
-      } else if (entry.kind === 'suggestion') {
-        lines.push(`[${time}] [建议] ${entry.text}`)
-      } else if (entry.kind === 'error') {
-        lines.push(`[${time}] [错误] ${entry.text}`)
-      } else {
-        lines.push(`[${time}] [系统] ${entry.text}`)
       }
     }
     lines.push('', '—— 导出结束 ——', '')

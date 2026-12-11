@@ -61,7 +61,7 @@ window.__ModuleLoader__.load({
       'btn.export': '导出 TXT',
       'btn.exportHint': '把本次连接的命令与输出导出成 TXT',
       'export.done': '已导出 TXT 文件。',
-      'input.placeholder': '直接向设备发送命令，回车发送',
+      'input.placeholder': '在这里粘贴或编辑命令，回车发送',
       'pending.title': 'DSH 请求连接 SSH',
       'pending.body': '请在下面输入密码并点击「连接」，连接成功后 DSH 会自动继续。',
       'pending.cancel': '拒绝连接',
@@ -90,6 +90,8 @@ window.__ModuleLoader__.load({
       'pending.cancel': '取消',
       'pending.ran': '命令已执行，输出和 DSH 的解读会出现在右侧终端。',
       'pending.cancelled': '已取消该命令。',
+      'pending.copy': '复制',
+      'pending.copied': '已复制到命令框，可直接编辑或发送。',
       'vendor.label': '厂商',
       'vendor.auto': '自动识别 / 未识别',
       'vendor.promptTitle': '未识别交换机厂商',
@@ -177,6 +179,8 @@ window.__ModuleLoader__.load({
       'pending.cancel': 'Cancel',
       'pending.ran': 'Command executed; output and DSH explanation appear in the terminal.',
       'pending.cancelled': 'Command cancelled.',
+      'pending.copy': 'Copy',
+      'pending.copied': 'Copied to the command bar; edit or send it.',
       'side.hint': 'Describe the goal instead of typing commands. You can still type a command into the terminal input (typed commands are sent immediately).',
       'busy': 'Working…',
       'error': 'Error: ',
@@ -759,6 +763,20 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
         [t],
       )
 
+      /** Copy a proposed command into the command bar (and clipboard when available). */
+      const copyPending = useCallback(
+        command => {
+          try {
+            void navigator.clipboard?.writeText(command)
+          } catch {
+            // Clipboard access is optional.
+          }
+          fillInput(command)
+          setNotice({ kind: 'ok', text: t('pending.copied') })
+        },
+        [fillInput, t],
+      )
+
       /** Toggle the confirm-before-send gate. */
       const toggleConfirmMode = useCallback(enabled => {
         request('/confirm-mode', { method: 'POST', body: JSON.stringify({ enabled }) }).catch(error =>
@@ -1055,10 +1073,55 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
                       },
                       t('pending.cancel'),
                     ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dc-btn',
+                        disabled: pendingBusyId !== null,
+                        onClick: () => copyPending(item.command),
+                      },
+                      t('pending.copy'),
+                    ),
                   ),
                 ),
               ),
             )
+
+      /** Command bar: paste or edit a command right above the terminal. */
+      const commandBar = h(
+        'div',
+        { className: 'dc-inputrow' },
+        h('input', {
+          ref: inputRef,
+          className: 'dc-input',
+          value: input,
+          placeholder: t('input.placeholder'),
+          disabled: busy,
+          onChange: event => {
+            historyPosRef.current = -1
+            setInput(event.target.value)
+          },
+          onKeyDown: event => {
+            if (event.key === 'ArrowUp') {
+              event.preventDefault()
+              navigateHistory(1)
+              return
+            }
+            if (event.key === 'ArrowDown') {
+              event.preventDefault()
+              navigateHistory(-1)
+              return
+            }
+            if (event.key === 'Enter' && !event.nativeEvent?.isComposing && !event.isComposing) sendInput()
+          },
+        }),
+        h('button', { type: 'button', className: 'dc-btn primary', disabled: !connected || busy || input === '', onClick: sendInput }, t('btn.send')),
+        h('button', { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendCtrlC }, t('btn.ctrlC')),
+        h('button', { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendEnter, title: '发送一个回车键' }, t('btn.enter')),
+        h('button', { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendSpace, title: '发送一个空格键' }, t('btn.space')),
+        h('button', { type: 'button', className: 'dc-btn', disabled: busy, onClick: clearTranscript }, t('btn.clear')),
+      )
 
       return h(
         'div',
@@ -1191,6 +1254,7 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
           h(
             'div',
             { className: 'dc-main' },
+            commandBar,
             h(
               'div',
               {
@@ -1205,39 +1269,6 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
               view.entries.length === 0
                 ? h('div', { className: 'dc-empty' }, t('term.empty'))
                 : view.entries.map(renderEntry),
-            ),
-            h(
-              'div',
-              { className: 'dc-inputrow' },
-              h('input', {
-                ref: inputRef,
-                className: 'dc-input',
-                value: input,
-                placeholder: t('input.placeholder'),
-                disabled: busy,
-                onChange: event => {
-                  historyPosRef.current = -1
-                  setInput(event.target.value)
-                },
-                onKeyDown: event => {
-                  if (event.key === 'ArrowUp') {
-                    event.preventDefault()
-                    navigateHistory(1)
-                    return
-                  }
-                  if (event.key === 'ArrowDown') {
-                    event.preventDefault()
-                    navigateHistory(-1)
-                    return
-                  }
-                  if (event.key === 'Enter' && !event.nativeEvent?.isComposing && !event.isComposing) sendInput()
-                },
-              }),
-              h('button', { type: 'button', className: 'dc-btn primary', disabled: !connected || busy || input === '', onClick: sendInput }, t('btn.send')),
-              h('button', { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendCtrlC }, t('btn.ctrlC')),
-              h('button', { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendEnter, title: '发送一个回车键' }, t('btn.enter')),
-              h('button', { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendSpace, title: '发送一个空格键' }, t('btn.space')),
-              h('button', { type: 'button', className: 'dc-btn', disabled: busy, onClick: clearTranscript }, t('btn.clear')),
             ),
             notice
               ? h('div', { className: 'dc-notice ' + (notice.kind === 'error' ? 'error' : notice.kind === 'ok' ? 'ok' : 'warn') }, notice.text)
