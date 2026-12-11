@@ -61,7 +61,7 @@ window.__ModuleLoader__.load({
       'btn.export': '导出 TXT',
       'btn.exportHint': '把本次连接的命令与输出导出成 TXT',
       'export.done': '已导出 TXT 文件。',
-      'input.placeholder': '在这里粘贴或编辑命令，回车发送',
+      'input.placeholder': '在终端里输入或粘贴命令，回车发送',
       'pending.title': 'DSH 请求连接 SSH',
       'pending.body': '请在下面输入密码并点击「连接」，连接成功后 DSH 会自动继续。',
       'pending.cancel': '拒绝连接',
@@ -254,8 +254,11 @@ window.__ModuleLoader__.load({
 .dc-sys{color:var(--dsw-alias-label-secondary);font-style:italic}
 .dc-err{color:var(--dsw-alias-state-error-primary)}
 .dc-empty{color:var(--dsw-alias-label-secondary);font-style:italic}
-.dc-inputrow{display:flex;gap:8px;align-items:center}
-.dc-inputrow .dc-input{flex:1}
+.dc-promptline{display:flex;align-items:center;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--dsw-alias-border-l1)}
+.dc-prompt-symbol{color:var(--dsw-alias-brand-primary);font-weight:700}
+.dc-prompt-input{flex:1;min-width:0;background:transparent;border:none;outline:none;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:inherit;line-height:inherit;padding:0}
+.dc-prompt-input::placeholder{color:var(--dsw-alias-label-secondary);opacity:.8}
+.dc-term:focus-within{border-color:var(--dsw-alias-brand-primary)}
 .dc-notice{border-radius:8px;padding:6px 10px;font-size:12px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
 .dc-notice.error{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
 .dc-notice.ok{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
@@ -1088,40 +1091,7 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
               ),
             )
 
-      /** Command bar: paste or edit a command right above the terminal. */
-      const commandBar = h(
-        'div',
-        { className: 'dc-inputrow' },
-        h('input', {
-          ref: inputRef,
-          className: 'dc-input',
-          value: input,
-          placeholder: t('input.placeholder'),
-          disabled: busy,
-          onChange: event => {
-            historyPosRef.current = -1
-            setInput(event.target.value)
-          },
-          onKeyDown: event => {
-            if (event.key === 'ArrowUp') {
-              event.preventDefault()
-              navigateHistory(1)
-              return
-            }
-            if (event.key === 'ArrowDown') {
-              event.preventDefault()
-              navigateHistory(-1)
-              return
-            }
-            if (event.key === 'Enter' && !event.nativeEvent?.isComposing && !event.isComposing) sendInput()
-          },
-        }),
-        h('button', { type: 'button', className: 'dc-btn primary', disabled: !connected || busy || input === '', onClick: sendInput }, t('btn.send')),
-        h('button', { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendCtrlC }, t('btn.ctrlC')),
-        h('button', { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendEnter, title: '发送一个回车键' }, t('btn.enter')),
-        h('button', { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendSpace, title: '发送一个空格键' }, t('btn.space')),
-        h('button', { type: 'button', className: 'dc-btn', disabled: busy, onClick: clearTranscript }, t('btn.clear')),
-      )
+
 
       return h(
         'div',
@@ -1180,6 +1150,16 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
               'button',
               { type: 'button', className: 'dc-btn', disabled: busy, title: t('btn.exportHint'), onClick: exportTranscript },
               t('btn.export'),
+            ),
+            h(
+              'button',
+              { type: 'button', className: 'dc-btn', disabled: !connected || busy, onClick: sendCtrlC },
+              t('btn.ctrlC'),
+            ),
+            h(
+              'button',
+              { type: 'button', className: 'dc-btn', disabled: busy, onClick: clearTranscript },
+              t('btn.clear'),
             ),
             h(
               'button',
@@ -1256,12 +1236,14 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
           h(
             'div',
             { className: 'dc-main' },
-            commandBar,
             h(
               'div',
               {
                 className: 'dc-term',
                 ref: termRef,
+                onClick: () => {
+                  if (inputRef.current !== null && inputRef.current !== undefined) inputRef.current.focus()
+                },
                 onScroll: event => {
                   const node = event.currentTarget
                   const atBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 24
@@ -1271,6 +1253,42 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
               view.entries.length === 0
                 ? h('div', { className: 'dc-empty' }, t('term.empty'))
                 : view.entries.map(renderEntry),
+              h(
+                'div',
+                { className: 'dc-promptline' },
+                h('span', { className: 'dc-prompt-symbol' }, '›'),
+                h('input', {
+                  ref: inputRef,
+                  className: 'dc-prompt-input',
+                  value: input,
+                  placeholder: t('input.placeholder'),
+                  disabled: busy,
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: event => {
+                    historyPosRef.current = -1
+                    setInput(event.target.value)
+                  },
+                  onKeyDown: event => {
+                    if (event.key === 'ArrowUp') {
+                      event.preventDefault()
+                      navigateHistory(1)
+                      return
+                    }
+                    if (event.key === 'ArrowDown') {
+                      event.preventDefault()
+                      navigateHistory(-1)
+                      return
+                    }
+                    if (event.ctrlKey && event.key.toLowerCase() === 'c' && !event.shiftKey) {
+                      event.preventDefault()
+                      sendCtrlC()
+                      return
+                    }
+                    if (event.key === 'Enter' && !event.nativeEvent?.isComposing && !event.isComposing) sendInput()
+                  },
+                }),
+              ),
             ),
             notice
               ? h('div', { className: 'dc-notice ' + (notice.kind === 'error' ? 'error' : notice.kind === 'ok' ? 'ok' : 'warn') }, notice.text)
