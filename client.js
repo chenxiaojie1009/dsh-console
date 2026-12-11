@@ -640,7 +640,20 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
 
       const sendInput = useCallback(() => {
         const data = input
-        if (data === '') return
+        if (data === '') {
+          if (!connected) {
+            setNotice({ kind: 'warn', text: t('notice.notConnected') })
+            return
+          }
+          restoreFocusRef.current = true
+          void run(async () => {
+            await request('/send', {
+              method: 'POST',
+              body: JSON.stringify({ data: '\\r', escape: true, echo: false, note: '面板发送回车' }),
+            })
+          })
+          return
+        }
         if (!connected) {
           setNotice({ kind: 'warn', text: t('notice.notConnected') })
           return

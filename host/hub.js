@@ -425,6 +425,9 @@ export class ConsoleHub {
     this.flushOutput()
     this.entries = []
     this.chars = 0
+    // Reset the transcript sequence so polling panels see lastSeq < their own
+    // cursor and replace their buffer (otherwise they keep the old entries).
+    this.seq = 0
     this.notify()
   }
 
