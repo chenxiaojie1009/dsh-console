@@ -1152,10 +1152,11 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
               }),
               t('confirm.label'),
             ),
-            h(
-              'label',
-              { className: 'dc-check' },
-              h('span', null, t('vendor.label')),
+            sessionKind === 'serial'
+              ? h(
+                  'label',
+                  { className: 'dc-check' },
+                  h('span', null, t('vendor.label')),
               h(
                 'select',
                 {
@@ -1167,7 +1168,8 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
                 h('option', { value: 'unknown' }, t('vendor.auto')),
                 (view.vendors ?? []).map(vendor => h('option', { key: vendor.id, value: vendor.id }, vendor.label)),
               ),
-            ),
+            )
+          : null,
             h(
               'label',
               { className: 'dc-check' },
@@ -1196,7 +1198,7 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
           h(
             'div',
             { className: 'dc-side' },
-            connected && view.vendor && view.vendor.id === 'unknown'
+            connected && sessionKind === 'serial' && view.vendor && view.vendor.id === 'unknown'
               ? h(
                   'div',
                   { className: 'dc-card dc-pending-card' },
@@ -1204,7 +1206,7 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
                   h('div', { className: 'dc-hint' }, t('vendor.promptBody')),
                 )
               : null,
-            view.vendor && view.vendor.id !== 'unknown' && (view.vendorCommands ?? []).length > 0
+            sessionKind === 'serial' && view.vendor && view.vendor.id !== 'unknown' && (view.vendorCommands ?? []).length > 0
               ? h(
                   'div',
                   { className: 'dc-card' },

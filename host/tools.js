@@ -36,7 +36,7 @@ function renderStatus(value) {
   const lines = []
   lines.push(value.connected ? `连接状态：已连接（${value.kind}）` : '连接状态：未连接')
   if (value.connected) lines.push(`设备：${value.label}`)
-  lines.push(`交换机厂商：${value.vendor}${value.vendorSource === 'auto' ? '（自动识别）' : value.vendorSource === 'manual' ? '（手动选择）' : ''}`)
+  lines.push(value.connected && value.kind === 'ssh' ? '交换机厂商：不适用（SSH 可能是 Linux/NAS 等普通系统）' : `交换机厂商：${value.vendor}${value.vendorSource === 'auto' ? '（自动识别）' : value.vendorSource === 'manual' ? '（手动选择）' : ''}`)
   lines.push(`暂停状态：${value.paused ? '已暂停（用户要求停下）' : '运行中'}`)
   if (value.pending !== '') lines.push(`待处理：${value.pending}`)
   lines.push('')
@@ -323,7 +323,7 @@ export function makeTools(engine, helpers) {
   const vendorTool = defineTool({
     name: 'console_vendor',
     description:
-      '查看或设置当前连接的交换机厂商。不给 vendor 时返回当前厂商和可选项（huawei/h3c/cisco/ruijie/tplink/juniper/mikrotik）；给 vendor 时手动设定厂商（设为 auto 或空字符串则恢复自动识别）。设定厂商后，所有命令必须使用该厂商的语法，禁止混用其他厂商命令。',
+      '查看或设置串口 Console 所接交换机的厂商。不给 vendor 时返回当前厂商和可选项（huawei/h3c/cisco/ruijie/tplink/juniper/mikrotik）；给 vendor 时手动设定厂商（设为 auto 或空字符串则恢复自动识别）。SSH 连接可能是 Linux/NAS/服务器，不适用厂商语法，不要把交换机命令套到 SSH 目标上。',
     parameters: {
       vendor: { type: 'string', description: '厂商 id：huawei / h3c / cisco / ruijie / tplink / juniper / mikrotik；传 auto 或留空恢复自动识别。' },
     },

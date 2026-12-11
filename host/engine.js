@@ -37,8 +37,8 @@ const SUGGEST_SYSTEM = `你是「设备控制台」里的串口/SSH 命令助手
 3. 不要编造输出；不知道的信息不要假设，用命令去查。
 4. note 是一句简短中文，说明这条命令的目的。
 5. message 只在 commands 为空或需要提醒用户时填写；有命令时可省略。
-6. 交换机场景：已识别厂商时只用该厂商命令语法（华为/H3C 用 display，思科/锐捷/TP-Link 用 show，Juniper 用 show，MikroTik 用 / 斜杠命令），禁止混用其他厂商语法。
-7. 交换机需求但厂商未识别时：commands 给空数组，message 写「请先在面板右上角「厂商」选择交换机品牌（或先连接设备回读版本号），再生成命令」。
+6. 串口 Console 连接交换机时：已识别厂商就只用该厂商命令语法（华为/H3C 用 display，思科/锐捷/TP-Link 用 show，Juniper 用 show，MikroTik 用 / 斜杠命令），禁止混用。SSH 连接可能是 Linux/NAS/服务器，按系统命令回答，不要套用交换机厂商语法。
+7. 串口接交换机但厂商未识别时：commands 给空数组，message 写「请先在面板右上角「厂商」选择交换机品牌（或先连接设备回读版本号），再生成命令」。SSH 目标不需要这一步。
 8. 不涉及交换机的需求（本机、NAS、Linux、Docker 等）正常给命令，不要因为厂商未识别就返回空。
 9. 当前未连接设备时：如果必须连上设备才能执行，commands 给空数组，message 提示先连接（串口或 SSH）；如果需求本身是连接/查看状态，则用 message 说明。
 10. 需求不适合用命令完成时，commands 给空数组，message 说明原因。`
@@ -285,6 +285,9 @@ export class ConsoleEngine {
     if (!force && now - this.vendorScanAt < 1500) return
     this.vendorScanAt = now
     if (this.vendor.source === 'manual') return
+    // Vendor grammar only makes sense for a switch console; an SSH login may be
+    // any Linux/NAS/appliance, so never guess a switch vendor there.
+    if (this.hub.session === null || this.hub.session.kind !== 'serial') return
     const tail = this.hub.entries
       .filter(entry => entry.kind === 'output')
       .slice(-80)
@@ -471,7 +474,6 @@ export class ConsoleEngine {
     })
     this.hub.appendSystem(`已连接 SSH ${username}@${host}:${port}。`)
     this.vendor = { id: null, source: null }
-    this.hub.appendSystem('请在面板右上角「厂商」选择交换机品牌；设备回显后也会自动识别。')
     return this.status()
   }
 
@@ -686,7 +688,12 @@ export class ConsoleEngine {
   emptySuggestionMessage() {
     const vendor = this.vendorInfo()
     if (!this.connected) return '还没有连接设备：请先在面板选择串口/SSH 连接，再让我生成命令。'
-    if (vendor.id === UNKNOWN_VENDOR.id) return '当前还没有选择交换机厂商：请在面板右上角「厂商」里选择品牌（或等待设备回显自动识别），再让我生成命令。'
+    if (this.hub.session !== null && this.hub.session.kind === 'serial' && vendor.id === UNKNOWN_VENDOR.id) {
+      return '当前还没有选择交换机厂商：请在面板右上角「厂商」里选择品牌（或等待设备回显自动识别），再让我生成命令。'
+    }
+    if (this.hub.session !== null && this.hub.session.kind !== 'serial') {
+      return 'SSH 已连接：请把需求写得更具体（例如要看哪个目录、服务或进程），我再生成命令。'
+    }
     return '模型这次没有给出可执行的命令：请补充具体目标（例如要看版本的哪个部分、要改哪个接口），我再生成。'
   }
 
@@ -701,12 +708,16 @@ export class ConsoleEngine {
         ? `当前连接：${session.kind === 'serial' ? '串口' : 'SSH'} ${session.label}`
         : '当前连接：未连接设备（除非需求是连接设备，否则先提示用户连接）',
     ]
-    const vendor = this.vendorInfo()
-    if (vendor.id === UNKNOWN_VENDOR.id) {
-      lines.push('交换机厂商：未识别。涉及交换机命令时先让用户在面板右上角「厂商」选择品牌，不要猜厂商命令。')
-    } else {
-      const reference = vendorReference(vendor.id).slice(0, 4).map(row => row.command).join(' / ')
-      lines.push(`交换机厂商：${vendor.label}。必须使用该厂商命令语法（例如 ${reference}），禁止混用其他厂商命令。`)
+    if (session !== null && session.kind === 'serial') {
+      const vendor = this.vendorInfo()
+      if (vendor.id === UNKNOWN_VENDOR.id) {
+        lines.push('交换机厂商：未识别。涉及交换机命令时先让用户在面板右上角「厂商」选择品牌，不要猜厂商命令。')
+      } else {
+        const reference = vendorReference(vendor.id).slice(0, 4).map(row => row.command).join(' / ')
+        lines.push(`交换机厂商：${vendor.label}。必须使用该厂商命令语法（例如 ${reference}），禁止混用其他厂商命令。`)
+      }
+    } else if (session !== null) {
+      lines.push('当前是 SSH 连接：目标可能是 Linux/NAS/服务器，不是交换机；按该系统的实际命令回答，不要默认交换机厂商语法。')
     }
     const tail = this.hub.renderTail(15)
     if (tail !== '') lines.push('最近终端记录：\n' + tail.slice(-3000))

@@ -21,7 +21,7 @@ DSH（DeepSeek Harness）插件：把 **串口调试** 和 **SSH 登录** 变成
 | ⑥ 可打包到其他 DSH | 产物是一份 npm 包（`.tgz`）+ 安装脚本；其他 DSH 上一条命令安装 |
 | ⑦ 不用记命令 | 面板左侧写「我想做什么」→ 点「让 DSH 给出命令」→ **插件内模型直接生成命令（不经过聊天）**进入「待确认命令」→ 你点「执行」才真正发到设备，点「取消」则不执行；执行后插件内模型自动补输出解读。右上角「执行前确认」可关闭（关闭后命令直接执行） |
 | ⑨ 导出 TXT | 右上角「导出 TXT」把本次连接的**命令输入与设备输出**导出为 `dsh-console-日期-时间.txt`（UTF-8）。导出内容不含注释、解读和系统提示，是干净的命令/输出记录 |
-| ⑧ 交换机厂商 | 右上角「厂商」下拉可选华为 / H3C / 思科 / 锐捷 / TP-Link / Juniper / MikroTik，也可留「自动识别」由设备回显判断；未识别会在左侧提示选择。选定厂商后，左侧显示该厂商命令参考（查看版本/接口/MAC/路由/配置/保存），模型只会给该厂商语法的命令，不会混用 |
+| ⑧ 交换机厂商 | 仅**串口 Console** 接交换机时启用：右上角「厂商」下拉可选华为 / H3C / 思科 / 锐捷 / TP-Link / Juniper / MikroTik，也可留「自动识别」由设备回显判断；未识别会在左侧提示选择。选定厂商后左侧显示该厂商命令参考，模型只会给该厂商语法的命令。**SSH 连接不显示厂商选择、不自动识别厂商**（SSH 可能是 Linux/NAS/服务器） |
 
 ## 安装（本机或另一台 DSH）
 
@@ -30,7 +30,7 @@ DSH（DeepSeek Harness）插件：把 **串口调试** 和 **SSH 登录** 变成
 ```powershell
 # 1. 解压 dsh-console-<version>.zip 到任意目录
 # 2. 安装到目标 profile（默认桌面版 profile 名为 desktop）
-dsh plugin --profile desktop add "file:G:\path\to\dsh-console-1.5.3.tgz"
+dsh plugin --profile desktop add "file:G:\path\to\dsh-console-1.5.5.tgz"
 # 3. 重启 DSH 桌面端
 ```
 
@@ -47,7 +47,7 @@ dsh plugin --profile desktop add "file:G:\path\to\dsh-console-1.5.3.tgz"
 ### 方式 C：从 GitHub 安装
 
 ```powershell
-dsh plugin --profile desktop add "https://github.com/chenxiaojie1009/dsh-console/releases/download/v1.5.3/dsh-console-1.5.3.tgz"
+dsh plugin --profile desktop add "https://github.com/chenxiaojie1009/dsh-console/releases/download/v1.5.5/dsh-console-1.5.5.tgz"
 ```
 
 或从 [Releases](https://github.com/chenxiaojie1009/dsh-console/releases) 下载 tgz 后用方式 A 安装；源码安装：`dsh plugin --profile desktop add "github:chenxiaojie1009/dsh-console"`（需要本地编译 `serialport`，较慢）。
@@ -61,7 +61,7 @@ dsh plugin --profile desktop remove dsh-console
 ## 使用流程
 
 1. 打开左侧边栏底部「设备控制台」。
-2. **串口**：选择 COM 口与波特率（默认 **9600 8N1**，交换机 Console 口常用；也可以切 115200 等）→ 点「连接」。连接后在右上角「厂商」选择交换机品牌，或等设备回显自动识别；左侧会出现该厂商的命令参考，点「填入」把命令放进输入框再发送。
+2. **串口**：选择 COM 口与波特率（默认 **9600 8N1**，交换机 Console 口常用；也可以切 115200 等）→ 点「连接」。连接后在右上角「厂商」选择交换机品牌，或等设备回显自动识别；左侧会出现该厂商的命令参考，点「填入」把命令放进输入框再发送。SSH 连接不显示厂商选择，按普通系统命令使用。
 3. **SSH**：选已配置主机（来自 DSH 的 `dsh-ssh.json`）或手动填主机/端口/用户名 → 输入密码 → 点「连接」。若该主机在 DSH 里存过密码，可勾选「使用已保存的密码」。
 4. **不想记命令时（推荐）**：在面板左侧「告诉 DSH 你想做什么」里写目的，例如「看看 NAS 内存还剩多少」「查一下串口设备支持哪些命令」→ 点「让 DSH 给出命令」。
    - 这一步直接调用本机 DSH 配置的模型生成命令，**不经过聊天会话**，思考结果只出现在面板里；
@@ -146,7 +146,7 @@ dsh-console/
 ## 常见问题
 ### 串口报「无法加载 serialport 模块 / Cannot find module @serialport/bindings-cpp」
 
-这是 DSH profile 里的 Node 依赖 @serialport/bindings-cpp 文件不完整（常见于 DSH 升级、重装或包管理器中断），不是面板设置问题。1.5.3 起插件自带一份 Windows 预编译依赖作为兜底：即使 profile 里那份损坏，串口仍能加载。
+这是 DSH profile 里的 Node 依赖 @serialport/bindings-cpp 文件不完整（常见于 DSH 升级、重装或包管理器中断），不是面板设置问题。1.5.5 起插件自带一份 Windows 预编译依赖作为兜底：即使 profile 里那份损坏，串口仍能加载。
 
 如果仍报错：
 1. 面板右上角刷新端口，或重启 DSH 后重试；
