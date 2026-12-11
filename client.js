@@ -714,7 +714,7 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
         void run(async () => {
           await request('/send', {
             method: 'POST',
-            body: JSON.stringify({ data: '\\u0003', escape: true, echo: false, note: '面板发送 Ctrl+C' }),
+            body: JSON.stringify({ data: '\u0003', escape: false, echo: false, note: '面板发送 Ctrl+C' }),
           })
         })
       }, [run])
@@ -1159,7 +1159,18 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
 
       return h(
         'div',
-        { className: 'dc-page' },
+        {
+          className: 'dc-page',
+          onKeyDown: event => {
+            if (!event.ctrlKey || event.shiftKey || event.key.toLowerCase() !== 'c') return
+            const target = event.target
+            const inTextArea = target !== null && target !== undefined && target.tagName === 'TEXTAREA'
+            const selection = typeof window.getSelection === 'function' ? window.getSelection().toString() : ''
+            if (inTextArea || selection !== '') return
+            event.preventDefault()
+            sendCtrlC()
+          },
+        },
         h('style', null, CSS),
         h(
           'div',
@@ -1347,11 +1358,6 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
                     if (event.key === 'ArrowDown') {
                       event.preventDefault()
                       navigateHistory(-1)
-                      return
-                    }
-                    if (event.ctrlKey && event.key.toLowerCase() === 'c' && !event.shiftKey) {
-                      event.preventDefault()
-                      sendCtrlC()
                       return
                     }
                     if (event.key === 'Enter' && !event.nativeEvent?.isComposing && !event.isComposing) sendInput()
