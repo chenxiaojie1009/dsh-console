@@ -8,7 +8,7 @@
  */
 import { ConsoleHub } from './host/hub.js'
 import { ConsoleEngine } from './host/engine.js'
-import { makeRoutes } from './host/routes.js'
+import { makeRoutes, createAdmission } from './host/routes.js'
 import { makeTools } from './host/tools.js'
 
 /** Stable cordis plugin name. */
@@ -159,7 +159,16 @@ export function apply(ctx) {
 
   ctx.effect(
     () => {
-      const disposers = makeRoutes({ engine }).map(route => ctx.webServer.register(route))
+      const admission = createAdmission(ctx)
+      const disposers = makeRoutes({ engine }).map(route =>
+        ctx.webServer.register({
+          ...route,
+          handler: (request, response) => {
+            if (admission(request, response)) return undefined
+            return route.handler(request, response)
+          },
+        }),
+      )
       return () => {
         for (const dispose of disposers) dispose()
       }

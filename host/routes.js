@@ -139,6 +139,40 @@ function guard(request, response, method) {
 }
 
 /**
+ * Build the DSH host admission check shared by every console route.
+ *
+ * The connection service owns the browser-auth cookie and the Host/Origin
+ * fence, so asking it first means an unauthenticated or cross-site request
+ * never reaches a console handler even when the socket is loopback. Shell
+ * carriers without the service keep the local loopback fence inside guard().
+ * @param {object} ctx plugin context.
+ * @returns {(request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => boolean} true when rejected.
+ */
+export function createAdmission(ctx) {
+  return (request, response) => {
+    let connection
+    try {
+      connection = typeof ctx.get === 'function' ? ctx.get('connection') : undefined
+    } catch {
+      connection = undefined
+    }
+    if (connection === undefined || connection === null || typeof connection.requestRejection !== 'function') {
+      return false
+    }
+    let status
+    try {
+      status = connection.requestRejection(request)
+    } catch {
+      return false
+    }
+    if (status === undefined || status === null) return false
+    response.statusCode = typeof status === 'number' ? status : 401
+    response.end()
+    return true
+  }
+}
+
+/**
  * Build every console API route.
  * @param {object} deps dependencies.
  * @param {import('./engine.js').ConsoleEngine} deps.engine console engine.
