@@ -471,6 +471,28 @@ details.dc-adv summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-label
       const connected = view.session !== null
       const sessionKind = view.session ? view.session.kind : 'none'
 
+      const historySeenRef = useRef(0)
+
+      // Commands executed by DSH (pending command / agent tools) appear in the
+      // transcript as command entries; merge them into the ↑ history so they can
+      // be recalled, edited and run again.
+      useEffect(() => {
+        let changed = false
+        for (const entry of view.entries) {
+          if (entry.seq <= historySeenRef.current) continue
+          historySeenRef.current = entry.seq
+          if (entry.kind !== 'command') continue
+          const text = String(entry.text ?? '').trim()
+          if (text === '') continue
+          const list = historyRef.current
+          if (list[list.length - 1] === text) continue
+          list.push(text)
+          while (list.length > 100) list.shift()
+          changed = true
+        }
+        if (changed) saveHistory()
+      }, [view.entries])
+
       const selectedHost = view.sshHosts.find(host => host.alias === sshForm.alias)
       const canUseSaved = Boolean(selectedHost && selectedHost.hasSavedPassword)
 
