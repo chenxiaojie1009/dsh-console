@@ -156,12 +156,21 @@ export function createAdmission(ctx) {
     } catch {
       connection = undefined
     }
-    if (connection === undefined || connection === null || typeof connection.requestRejection !== 'function') {
-      return false
-    }
+    if (connection === undefined || connection === null) return false
     let status
     try {
-      status = connection.requestRejection(request)
+      if (typeof connection.admit === 'function') {
+        // DSH 0.3+: admit() returns { peer } or { rejection }.
+        const admission = connection.admit(request)
+        if (admission !== null && typeof admission === 'object' && 'rejection' in admission) {
+          status = admission.rejection
+        }
+      } else if (typeof connection.requestRejection === 'function') {
+        // DSH 0.2.x compatibility.
+        status = connection.requestRejection(request)
+      } else {
+        return false
+      }
     } catch {
       return false
     }
